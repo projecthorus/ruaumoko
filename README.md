@@ -17,14 +17,14 @@ Use 64-bit Python 3.11 or newer.
 python -m pip install ruaumoko-horus
 ```
 
-The library has no third-party Python runtime dependencies. If a compatible
+Pip installs NumPy and tifffile automatically. If a compatible
 wheel is unavailable, pip builds the Cython extension from source. This requires
 a C compiler and Python development headers.
 
 ## Downloading the dataset
 
-Install ImageMagick (for example, `brew install imagemagick` on macOS or
-`sudo apt install imagemagick` on Ubuntu). Only the downloader needs it.
+The downloader reads signed 16-bit elevation samples directly from the 24
+Viewfinder Panoramas TIFF tiles. No external image conversion tool is needed.
 
 ```sh
 ruaumoko-download dataset/ruaumoko-dataset

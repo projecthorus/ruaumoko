@@ -1,10 +1,11 @@
 from io import BytesIO
 from pathlib import Path
-import shutil
 from types import SimpleNamespace
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
+import tifffile
 
 from ruaumoko import download
 
@@ -22,7 +23,6 @@ def test_existing_dataset(tmp_path):
 def test_failed_replacement(tmp_path, monkeypatch):
     target = tmp_path / "dataset"
     target.write_bytes(b"original")
-    monkeypatch.setattr(shutil, "which", lambda name: name)
     monkeypatch.setattr(download, "urlopen", lambda *a, **kw: BytesIO(b"bad zip"))
     with pytest.raises(download.BadZipFile):
         download.download(target, force=True)
@@ -30,8 +30,6 @@ def test_failed_replacement(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == [target]
 
 
-@pytest.mark.skipif(not (shutil.which("magick") or shutil.which("convert")),
-                    reason="ImageMagick required for TIFF conversion")
 def test_download_all_tiles(tmp_path, monkeypatch):
     target = tmp_path / "new" / "dataset"
     monkeypatch.setattr(download, "Dataset", SimpleNamespace(default_res=(20, 10)))
@@ -42,3 +40,30 @@ def test_download_all_tiles(tmp_path, monkeypatch):
         monkeypatch.setattr(download, "urlopen", fetch)
         download.download(target)
     assert target.read_bytes() == (DATA / "dem-dataset").read_bytes()
+
+
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_signed_elevations(tmp_path, byteorder):
+    image = tmp_path / "tile.tif"
+    samples = np.array([[-32768, -100, 0], [59, 8848, 32767]], dtype=np.int16)
+    tifffile.imwrite(image, samples, byteorder=byteorder)
+    with (tmp_path / "raw").open("wb") as output:
+        download._write_tile(image, output, (3, 2))
+    assert (tmp_path / "raw").read_bytes() == samples.tobytes()
+
+
+@pytest.mark.parametrize("dtype, shape, pages", [
+    ("uint16", (2, 3), 1),
+    ("int32", (2, 3), 1),
+    ("int16", (3, 2), 1),
+    ("int16", (2, 3), 2),
+])
+def test_reject_invalid_tile(tmp_path, dtype, shape, pages):
+    image = tmp_path / "tile.tif"
+    with tifffile.TiffWriter(image) as tif:
+        for _ in range(pages):
+            tif.write(np.zeros(shape, dtype=dtype))
+    with (tmp_path / "raw").open("wb") as output:
+        with pytest.raises(ValueError):
+            download._write_tile(image, output, (3, 2))
+        assert output.tell() == 0

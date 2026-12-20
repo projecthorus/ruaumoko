@@ -4,10 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ruaumoko-horus"
-version = "0.1.0"
+version = "0.1.1"
 description = "Cython ground elevation reader for Tawhiri"
 readme = "README.md"
 requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "tifffile>=2024.1.30"]
 license = "GPL-3.0-or-later"
 license-files = ["LICENCE", "AUTHORS"]
 authors = [{name = "Cambridge University Spaceflight"}]
@@ -47,6 +48,6 @@ build = "cp3{11,12,13,14}-{manylinux_x86_64,manylinux_aarch64,macosx_arm64,macos
 archs = ["native"]
 test-requires = ["pytest>=8"]
 test-command = [
-    "python -Im pytest --import-mode=importlib {project}/tests/testdataset.py {project}/tests/testimport.py",
+    "python -Im pytest --import-mode=importlib {project}/tests",
     "ruaumoko-download --help",
 ]

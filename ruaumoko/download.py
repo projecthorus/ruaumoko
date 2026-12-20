@@ -3,11 +3,13 @@
 import argparse
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 from zipfile import BadZipFile, ZipFile
+
+import numpy as np
+import tifffile
 
 from . import Dataset
 
@@ -15,7 +17,7 @@ SOURCE = "https://www.viewfinderpanoramas.org/DEM/TIF15"
 TILES = "ABCDEFGHIJKLMNOPQRSTUVWX"
 
 
-def _append_tile(directory, tile, output, resolution, converter):
+def _append_tile(directory, tile, output, resolution):
     archive = directory / "tile.zip"
     image = directory / "tile.tif"
     with urlopen(f"{SOURCE}/15-{tile}.zip", timeout=120) as response:
@@ -26,14 +28,23 @@ def _append_tile(directory, tile, output, resolution, converter):
         with bundle.open(f"15-{tile}.tif") as source, image.open("wb") as target:
             shutil.copyfileobj(source, target)
 
-    start = output.tell()
-    endian = "LSB" if sys.byteorder == "little" else "MSB"
-    subprocess.run(
-        [converter, "-quiet", str(image), "-depth", "16", "-endian", endian, "GRAY:-"],
-        stdout=output, check=True,
-    )
-    if output.tell() - start != resolution[0] * resolution[1] * 2:
-        raise ValueError(f"Unexpected converted size for tile {tile}")
+    _write_tile(image, output, resolution)
+
+
+def _write_tile(image, output, resolution):
+    width, height = resolution
+    with tifffile.TiffFile(image) as tif:
+        if len(tif.pages) != 1:
+            raise ValueError(f"Expected a single image in {image}")
+        page = tif.pages[0]
+        if page.shape != (height, width):
+            raise ValueError(f"Unexpected tile shape {page.shape} in {image}")
+        if page.dtype is None or page.dtype.kind != "i" or page.dtype.itemsize != 2:
+            raise ValueError(f"Expected signed 16-bit elevations in {image}, got {page.dtype}")
+
+        # Preserve signed metres and match Dataset's native-endian short view.
+        samples = page.asarray().astype(np.int16, copy=False)
+        samples.tofile(output)
 
 
 def download(destination, *, force=False):
@@ -41,9 +52,6 @@ def download(destination, *, force=False):
     destination = Path(destination)
     if destination.exists() and not force:
         raise FileExistsError(f"{destination} already exists. Use --force to replace it.")
-    converter = shutil.which("magick") or shutil.which("convert")
-    if not converter:
-        raise FileNotFoundError("Install ImageMagick to convert elevation tiles")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as work:
         directory = Path(work)
@@ -51,7 +59,7 @@ def download(destination, *, force=False):
         with pending.open("wb") as output:
             for number, tile in enumerate(TILES, 1):
                 print(f"Downloading tile {tile} ({number}/{len(TILES)})", file=sys.stderr)
-                _append_tile(directory, tile, output, Dataset.default_res, converter)
+                _append_tile(directory, tile, output, Dataset.default_res)
         if force:
             pending.replace(destination)
         else:
@@ -66,7 +74,7 @@ def main():
     args = parser.parse_args()
     try:
         download(args.destination, force=args.force)
-    except (OSError, BadZipFile, KeyError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, BadZipFile, KeyError, ValueError) as exc:
         parser.exit(1, f"Download failed: {exc}\n")
 
 
