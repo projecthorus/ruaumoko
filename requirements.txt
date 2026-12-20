@@ -1,4 +1,0 @@
-# Required for setup.py
-Cython
-
--e .

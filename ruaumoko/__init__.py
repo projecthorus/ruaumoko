@@ -16,10 +16,12 @@
 # You should have received a copy of the GNU General Public License
 # along with Ruaumoko. If not, see <http://www.gnu.org/licenses/>.
 
-__name__ = "ruaumoko"
-__author__ = "Cambridge University Spaceflight <contact@cusf.co.uk>"
-__version__ = "0.2.0"
-__version_info__ = tuple([int(d) for d in __version__.split(".")])
-__licence__ = "GPL v3"
+"""Ground elevation lookup for Tawhiri."""
+
+from importlib.metadata import version
 
 from .dataset import Dataset
+
+__all__ = ["Dataset"]
+__version__ = version("ruaumoko-horus")
+__version_info__ = tuple(map(int, __version__.split(".")))

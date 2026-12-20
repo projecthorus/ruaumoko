@@ -28,55 +28,54 @@ Note that this module is compiled with Cython to enable fast
 memory access.
 """
 
-import sys
-import os
-import os.path
 import mmap
-
-from magicmemoryview import MagicMemoryView
+import os
 
 from libc.math cimport round
 
 # In this module, everything is indexed [row][col] (or, [lat][lon]).
 
-cell_shape = (4, 6)
-
 cdef class Dataset:
+    """Read a memory-mapped elevation grid with tile resolution (width, height)."""
+
     default_location = "/srv/ruaumoko-dataset"
     default_res = (14401, 10801)
 
-    cdef short[:, :, :, :] data
+    cdef const short[:, :, :, ::1] data
     cdef size_t block_rows
     cdef size_t block_cols
     cdef double lng_resolution, lat_resolution
 
     def __init__(self, filename=default_location, expected_res=default_res):
-        prot = mmap.PROT_READ
-        flags = mmap.MAP_SHARED
+        width, height = expected_res
+        if any(type(n) is not int or n < 2 for n in (width, height)):
+            raise ValueError("Tile dimensions must be integers of at least 2")
+        shape = (4, 6, height, width)
+        size = 4 * 6 * width * height * 2
+        with open(filename, "rb") as f:
+            actual = os.fstat(f.fileno()).st_size
+            if actual != size:
+                raise ValueError(f"Expected {size} bytes, found {actual}")
+            mapping = mmap.mmap(f.fileno(), size, access=mmap.ACCESS_READ)
+            self.data = memoryview(mapping).cast("h", shape)
 
-        shape = cell_shape + expected_res[::-1]
-        with open(filename) as f:
-            m = mmap.mmap(f.fileno(), length=0, prot=prot, flags=flags)
-            self.data = MagicMemoryView(m, shape, b'h')
-
-        self.block_rows = expected_res[1] - 1
-        self.block_cols = expected_res[0] - 1
-
-        # Tile resolution is computed assuming 60 degrees longitude and 45 degrees longitude
+        self.block_rows = height - 1
+        self.block_cols = width - 1
         self.lng_resolution = self.block_cols / 60.0
         self.lat_resolution = self.block_rows / 45.0
 
-    cdef short get_cell(self, int row, int col):
-        cdef int block_r, block_c
-
-        block_r = row // self.block_rows
-        row %= self.block_rows
-        block_c = col // self.block_cols
-        col %= self.block_cols
-
-        return self.data[block_r, block_c, row, col]
+    cdef short get_cell(self, size_t row, size_t col) noexcept:
+        # The last sample at the South Pole belongs to the final tile.
+        cdef size_t block_r = min(row // self.block_rows, 3)
+        # Rounding just west of 180 degrees can reach the first column again.
+        cdef size_t block_c = (col // self.block_cols) % 6
+        return self.data[block_r, block_c, row - block_r * self.block_rows,
+                         col % self.block_cols]
 
     def get(self, double lat, double lng):
+        """Return elevation in metres at latitude [-90, 90] and longitude [0, 360)."""
+        if self.block_rows == 0:
+            raise ValueError("Uninitialised dataset")
         if not -90 <= lat <= 90:
             raise ValueError("Bad latitude {0}".format(lat))
         if not 0 <= lng < 360:
@@ -87,9 +86,9 @@ cdef class Dataset:
         i_f = 90 - lat
         j_f = (lng + 180) % 360
 
-        cdef int i, j
+        cdef size_t i, j
 
-        i = <int> round(i_f * self.lat_resolution)
-        j = <int> round(j_f * self.lng_resolution)
+        i = <size_t> round(i_f * self.lat_resolution)
+        j = <size_t> round(j_f * self.lng_resolution)
 
         return self.get_cell(i, j)

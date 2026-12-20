@@ -1,59 +1,54 @@
-# Ruaumoko: Elevation API for Tawhiri
+# Simplified Ruaumoko fork for Tawhiri
+This is a fork of the original [Ruaumoko](https://github.com/cuspaceflight/ruaumoko) elevation data python module, intended to enable Tawhiri to be used with more modern Python versions. It's been stripped back to just being a python module, so no more web API (we added that in Tawhiri).
 
-[![Build Status](https://travis-ci.org/cuspaceflight/ruaumoko.svg?branch=master)](https://travis-ci.org/cuspaceflight/ruaumoko)
-[![Coverage Status](https://coveralls.io/repos/cuspaceflight/ruaumoko/badge.png?branch=master)](https://coveralls.io/r/cuspaceflight/ruaumoko?branch=master)
-[![PyPI version](https://pypip.in/v/ruaumoko/badge.png)](https://pypi.python.org/pypi/Ruaumoko)
-[![PyPI downloads](https://pypip.in/d/ruaumoko/badge.png)](https://pypi.python.org/pypi/Ruaumoko)
+The pypi package has been named ruaumoko-horus, though the import names are the same, so it should be a 'drop in' replacement in Tawhiri.
 
-A Python module and web API for worldwide elevation data.
+See [AUTHORS](AUTHORS) and [LICENCE](LICENCE) for credits and GPL-3.0-or-later terms.
 
-This project is a part of the larger [Tawhiri Landing Predictor
-Software](https://github.com/cuspaceflight/tawhiri).
+## Installation
 
-The digital elevation data is sourced from the [Viewfinder
-Panoramas](http://www.viewfinderpanoramas.org/dem3.html) website.
+Use 64-bit Python 3.11 or newer. Building from source requires a C compiler and
+Python development headers. Pip installs Cython and setuptools for the build.
+The installed library has no third-party runtime dependencies.
 
-See the CUSF wiki for more details: http://www.cusf.co.uk/wiki/ruaumoko.
-
-## Authors
-
-See AUTHORS.
-
-## License
-
-Ruaumoko is Copyright 2014 (see AUTHORS & individual files) and licensed under
-the [GNU GPL 3](http://gplv3.fsf.org/) (see LICENSE).
-
-## Dependencies
-
-Python dependences may be found in `requirements.txt`. To run the downloader
-you will also require the `convert` command (from `imagemagick`).
-
-## Running a development webserver
-
-The ``ruaumoko-api`` command can be used to run a development web server.
-
-```console
-$ ruaumoko-api runserver
+```sh
+python -m venv venv
+source .env/bin/activate
+python -m pip install .
 ```
 
-This will use the default configuration. To use a custom configuration to, for
-example, change the dataset location and enable debugging use the
-``RUAUMOKO_SETTINGS`` environment variable:
+## Downloading the dataset
 
-```console
-$ cat > ruaumoko-development.txt <<EOL
-ELEVATION_DIRECTORY = '/path/to/your/dataset'
-DEBUG = True
-EOL
-$ RUAUMOKO_SETTINGS=ruaumoko-development.txt ruaumoko-api runserver
+Install ImageMagick (for example, `brew install imagemagick` on macOS or
+`sudo apt install imagemagick` on Ubuntu). Only the downloader needs it.
+
+```sh
+ruaumoko-download dataset/ruaumoko-dataset
 ```
+
+The default save location is /srv/ruaumoko-dataset , but you can specify a different save location as an argument.
+
+
+## Usage
+
+```python
+from ruaumoko import Dataset
+
+terrain = Dataset("/srv/ruaumoko-dataset")
+print(terrain.get(-34.0, 138.0))
+```
+
+Latitude ranges from -90 to 90 degrees inclusive. Longitude ranges from 0
+inclusive to 360 exclusive. Use `longitude % 360` for signed longitudes.
+The lookup returns the nearest grid sample as an integer. Invalid coordinates
+or an unexpected file size raise ValueError.
+
 
 ## Dataset Format
 
 Throughout Ruaumoko, data is indexed latitude-first/row-first
 
-The 15-arcsecond (i.e., dividing a degree into 240 points) data comes as a
+The 15-arcsecond (i.e., dividing a degree into 240 points) data comes from [Viewfinder Panoramas](https://www.viewfinderpanoramas.org/) as a
 grid of 24 TIFs, named A-X (C layout).
 Each TIF is a 10801 by 14401 array of 16 bit signed integers.
 The download script concatenates the arrays (after unpacking the TIFs) to get
@@ -67,3 +62,16 @@ row of 'A' is the same as the 1st row of chunk 'G'.
 
 The top left corner of chunk A is at (lat) 90 (lng) -180. Latitude decreases
 down the rows; longitude increases along the columns.
+
+The complete dataset file occupies 7,466,169,648 bytes, but compresses well (there's a lot of 0 values over the ocean...) with filesystem compression, so will likely take up much less space on disk.
+
+
+## Development
+
+```sh
+python -m pip install -e '.[test]'
+python -m pytest
+```
+
+Repeat the install after editing the Cython source. Tests use a small fixture
+and also check the full dataset when present at `dataset/ruaumoko-dataset`.

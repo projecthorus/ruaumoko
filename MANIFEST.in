@@ -1,7 +1,3 @@
-graft deploy
-
-include AUTHORS
-include LICENCE
-include README.md
-include requirements.txt
-recursive-include ruaumoko *.pyx
+include ruaumoko/dataset.pyx
+recursive-include tests *.py *.md dem-dataset
+include tests/mock-data/dem-chunks.zip

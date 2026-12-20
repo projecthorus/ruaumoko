@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=80", "Cython>=3.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ruaumoko-horus"
+version = "0.1.0"
+description = "Cython ground elevation reader for Tawhiri"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENCE", "AUTHORS"]
+authors = [{name = "Cambridge University Spaceflight"}]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+ruaumoko-download = "ruaumoko.download:main"
+
+[tool.setuptools]
+packages = ["ruaumoko"]
+include-package-data = false
+ext-modules = [{name = "ruaumoko.dataset", sources = ["ruaumoko/dataset.pyx"]}]
+
+[tool.pytest.ini_options]
+python_files = ["test*.py"]
+testpaths = ["tests"]

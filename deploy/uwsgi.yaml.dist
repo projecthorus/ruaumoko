@@ -1,5 +1,0 @@
-uwsgi:
-    socket: /run/www-sockets/ruaumoko-api.sock
-    virtualenv: /srv/ruaumoko3
-    chdir: /srv/ruaumoko3
-    wsgi-file: api.wsgi
