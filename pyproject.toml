@@ -12,6 +12,21 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENCE", "AUTHORS"]
 authors = [{name = "Cambridge University Spaceflight"}]
 
+maintainers = [{name = "Project Horus"}]
+classifiers = [
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+
+[project.urls]
+Homepage = "https://github.com/projecthorus/ruaumoko"
+Source = "https://github.com/projecthorus/ruaumoko"
+Issues = "https://github.com/projecthorus/ruaumoko/issues"
+
 [project.optional-dependencies]
 test = ["pytest>=8"]
 
@@ -26,3 +41,12 @@ ext-modules = [{name = "ruaumoko.dataset", sources = ["ruaumoko/dataset.pyx"]}]
 [tool.pytest.ini_options]
 python_files = ["test*.py"]
 testpaths = ["tests"]
+
+[tool.cibuildwheel]
+build = "cp3{11,12,13,14}-{manylinux_x86_64,manylinux_aarch64,macosx_arm64,macosx_x86_64,win_amd64}"
+archs = ["native"]
+test-requires = ["pytest>=8"]
+test-command = [
+    "python -Im pytest --import-mode=importlib {project}/tests/testdataset.py {project}/tests/testimport.py",
+    "ruaumoko-download --help",
+]

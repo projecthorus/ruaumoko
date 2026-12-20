@@ -1,21 +1,25 @@
-# Simplified Ruaumoko fork for Tawhiri
-This is a fork of the original [Ruaumoko](https://github.com/cuspaceflight/ruaumoko) elevation data python module, intended to enable Tawhiri to be used with more modern Python versions. It's been stripped back to just being a python module, so no more web API (we added that in Tawhiri).
+# ruaumoko-horus
 
-The pypi package has been named ruaumoko-horus, though the import names are the same, so it should be a 'drop in' replacement in Tawhiri.
+Project Horus maintains this fork of [Ruaumoko](https://github.com/cuspaceflight/ruaumoko)
+for fast ground elevation lookups in Tawhiri and other Python applications.
+It retains the `ruaumoko` import name. Install only one of the two distributions
+in a given environment.
 
-See [AUTHORS](AUTHORS) and [LICENCE](LICENCE) for credits and GPL-3.0-or-later terms.
+See [AUTHORS](https://github.com/projecthorus/ruaumoko/blob/master/AUTHORS)
+and [LICENCE](https://github.com/projecthorus/ruaumoko/blob/master/LICENCE)
+for credits and GPL-3.0-or-later terms.
 
 ## Installation
 
-Use 64-bit Python 3.11 or newer. Building from source requires a C compiler and
-Python development headers. Pip installs Cython and setuptools for the build.
-The installed library has no third-party runtime dependencies.
+Use 64-bit Python 3.11 or newer.
 
 ```sh
-python -m venv venv
-source .env/bin/activate
-python -m pip install .
+python -m pip install ruaumoko-horus
 ```
+
+The library has no third-party Python runtime dependencies. If a compatible
+wheel is unavailable, pip builds the Cython extension from source. This requires
+a C compiler and Python development headers.
 
 ## Downloading the dataset
 
@@ -26,7 +30,7 @@ Install ImageMagick (for example, `brew install imagemagick` on macOS or
 ruaumoko-download dataset/ruaumoko-dataset
 ```
 
-The default save location is /srv/ruaumoko-dataset , but you can specify a different save location as an argument.
+Omit the path to use the default `/srv/ruaumoko-dataset`.
 
 
 ## Usage
@@ -34,7 +38,7 @@ The default save location is /srv/ruaumoko-dataset , but you can specify a diffe
 ```python
 from ruaumoko import Dataset
 
-terrain = Dataset("/srv/ruaumoko-dataset")
+terrain = Dataset("dataset/ruaumoko-dataset")
 print(terrain.get(-34.0, 138.0))
 ```
 
