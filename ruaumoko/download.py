@@ -47,18 +47,28 @@ def _write_tile(image, output, resolution):
         samples.tofile(output)
 
 
-def download(destination, *, force=False):
+def download(destination, *, force=False, verbose=False):
     """Publish the completed file only after all 24 tiles have converted."""
     destination = Path(destination)
     if destination.exists() and not force:
-        raise FileExistsError(f"{destination} already exists. Use --force to replace it.")
+        width, height = Dataset.default_res
+        expected = len(TILES) * width * height * np.dtype(np.int16).itemsize
+        actual = destination.stat().st_size
+        if not destination.is_file() or actual != expected:
+            raise ValueError(
+                f"Expected a {expected}-byte dataset at {destination}, found {actual} bytes. "
+                "Use --force to replace it."
+            )
+        print(f"Skipping download: {destination} already has {expected} bytes.", file=sys.stderr)
+        return
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as work:
         directory = Path(work)
         pending = directory / "dataset"
         with pending.open("wb") as output:
             for number, tile in enumerate(TILES, 1):
-                print(f"Downloading tile {tile} ({number}/{len(TILES)})", file=sys.stderr)
+                if verbose:
+                    print(f"Downloading tile {tile} ({number}/{len(TILES)})", file=sys.stderr)
                 _append_tile(directory, tile, output, Dataset.default_res)
         if force:
             pending.replace(destination)
@@ -70,10 +80,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", nargs="?", default=Dataset.default_location,
                         help="Output file (default: %(default)s)")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Show tile progress")
     parser.add_argument("--force", action="store_true", help="Replace an existing dataset")
     args = parser.parse_args()
     try:
-        download(args.destination, force=args.force)
+        download(args.destination, force=args.force, verbose=args.verbose)
     except (OSError, BadZipFile, KeyError, ValueError) as exc:
         parser.exit(1, f"Download failed: {exc}\n")
 

@@ -27,10 +27,11 @@ The downloader reads signed 16-bit elevation samples directly from the 24
 Viewfinder Panoramas TIFF tiles. No external image conversion tool is needed.
 
 ```sh
-ruaumoko-download dataset/ruaumoko-dataset
+ruaumoko-download -v dataset/ruaumoko-dataset
 ```
 
-Omit the path to use the default `/srv/ruaumoko-dataset`.
+Omit the path to use the default `/srv/ruaumoko-dataset`. Use `-v` or
+`--verbose` to show progress for each tile.
 
 
 ## Usage

@@ -12,11 +12,26 @@ from ruaumoko import download
 DATA = Path(__file__).parent / "mock-data"
 
 
-def test_existing_dataset(tmp_path):
+@pytest.mark.parametrize("flag", ["-v", "--verbose"])
+def test_compose_restart(tmp_path, monkeypatch, capsys, flag):
+    target = tmp_path / "dataset"
+    target.write_bytes((DATA / "dem-dataset").read_bytes())
+    monkeypatch.setattr(download, "Dataset", SimpleNamespace(
+        default_location=str(target), default_res=(20, 10)))
+    monkeypatch.setattr(download, "urlopen", lambda *a, **kw: pytest.fail("Unexpected download"))
+    monkeypatch.setattr("sys.argv", ["ruaumoko-download", flag])
+    assert download.main() is None
+    assert "Skipping download" in capsys.readouterr().err
+
+
+def test_incomplete_dataset(tmp_path, monkeypatch, capsys):
     target = tmp_path / "dataset"
     target.write_bytes(b"original")
-    with pytest.raises(FileExistsError):
-        download.download(target)
+    monkeypatch.setattr("sys.argv", ["ruaumoko-download", "-v", str(target)])
+    with pytest.raises(SystemExit) as exc:
+        download.main()
+    assert exc.value.code == 1
+    assert "--force" in capsys.readouterr().err
     assert target.read_bytes() == b"original"
 
 
@@ -30,7 +45,8 @@ def test_failed_replacement(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == [target]
 
 
-def test_download_all_tiles(tmp_path, monkeypatch):
+@pytest.mark.parametrize("force", [False, True])
+def test_download_all_tiles(tmp_path, monkeypatch, capsys, force):
     target = tmp_path / "new" / "dataset"
     monkeypatch.setattr(download, "Dataset", SimpleNamespace(default_res=(20, 10)))
     with ZipFile(DATA / "dem-chunks.zip") as tiles:
@@ -38,7 +54,11 @@ def test_download_all_tiles(tmp_path, monkeypatch):
             return BytesIO(tiles.read(url.rsplit("/", 1)[1]))
 
         monkeypatch.setattr(download, "urlopen", fetch)
-        download.download(target)
+        if force:
+            target.parent.mkdir()
+            target.write_bytes(b"original")
+        download.download(target, force=force, verbose=True)
+    assert "Downloading tile X (24/24)" in capsys.readouterr().err
     assert target.read_bytes() == (DATA / "dem-dataset").read_bytes()
 
 
